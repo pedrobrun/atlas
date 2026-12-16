@@ -16,8 +16,44 @@ pattern=$(grep -vE '^\s*(#|$)' "$terms_file" | sed 's/[][\.*^$/]/\\&/g' | paste 
 range=${1:---all}
 found=0
 
-if git ls-files -co --exclude-standard | grep -v '^vendor/' | xargs grep -nIiE "$pattern" 2>/dev/null; then found=1; fi
-if git log $range -p --format='commit %H%n%an <%ae>%n%B' -- . ':!vendor' | grep -nIiE "$pattern" | head -20 | grep .; then found=1; fi
+# A link stores its target as a blob. Searching the linked file misses that
+# text and can read outside the checkout. Inspect staged and past targets,
+# including links that were later removed or introduced in a merge.
+links=$(
+  {
+    git ls-files --stage | awk '$1 == "120000" {print $2}'
+    git log "$range" -m --format= --raw --no-renames --no-abbrev | awk '$2 == "120000" {print $4}'
+  } | sort -u
+)
+check_link() {
+  case "$1" in
+    /* | [a-zA-Z]:[/\\]* | \\\\*)
+      echo "check-private: absolute symlink target found. Use a relative link or ignore it." >&2
+      exit 1
+      ;;
+  esac
+}
+
+for blob in $links; do
+  target=$(git cat-file blob "$blob")
+  check_link "$target"
+done
+
+# Check unstaged links as well. git grep skips links instead of following them.
+git ls-files -co --exclude-standard -z -- . ':!vendor' |
+  while IFS= read -r -d '' file; do
+    if [ -L "$file" ]; then
+      target=$(readlink "$file")
+      check_link "$target"
+    fi
+  done
+if git grep --untracked --exclude-standard -nIiE -e "$pattern" -- . ':!vendor'; then
+  found=1
+else
+  status=$?
+  if [ "$status" -ne 1 ]; then exit "$status"; fi
+fi
+if git log "$range" -p --format='commit %H%n%an <%ae>%n%B' -- . ':!vendor' | grep -nIiE "$pattern"; then found=1; fi
 if git for-each-ref --format='%(refname:short)' refs/heads | grep -iE "$pattern"; then found=1; fi
 
 if [ "$found" = 1 ]; then

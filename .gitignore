@@ -1,7 +1,8 @@
 # A project's map lives with the project, never with the tool
 .atlas/
 
-node_modules/
+# Ignore both dependency directories and symlinks.
+node_modules
 .DS_Store
 *.png
 
