@@ -17,7 +17,6 @@ if (location.protocol.startsWith('http')) {
     .then((r) => r.ok && r.headers.get('content-type')?.includes('json'))
     .then((ok) => {
       served = !!ok;
-      messages.querySelector('.empty')?.remove();
       renderChat();
     })
     .catch(() => {});
@@ -103,15 +102,19 @@ export function renderChat() {
   input.placeholder = t('placeholder');
   const about = aboutNow();
   byId('about').innerHTML = about ? `${t('about')}: <b>${esc(about.label)}</b>` : '';
-  if (!messages.children.length && !busy) {
+  if (!busy && (!messages.children.length || messages.querySelector('.empty,.sugg'))) {
     const questions = [...suggestions(), ...(D.config.suggestions[state.lang] || [])];
     messages.innerHTML = served
       ? `<div class="sugg">${questions.map((q) => `<button data-ask="${esc(q)}">${esc(q)}</button>`).join('')}</div>`
       : `<p class="empty">${t('needServe')}</p>`;
   }
-  send.disabled = busy || !served;
+  byId('ask').hidden = !served;
+  send.disabled = busy || !served || !input.value.trim();
 }
-export const focusChat = () => input.focus();
+export const focusChat = () => {
+  if (served) input.focus();
+  else byId('chat').querySelector<HTMLButtonElement>('[data-dismiss]')?.focus();
+};
 
 async function streamChat(req: ChatRequest, onEvent: (e: ChatEvent) => void) {
   const res = await post('/chat', req);
@@ -276,18 +279,20 @@ export function wireChat() {
   const form = byId<HTMLFormElement>('ask');
   form.addEventListener('submit', (e) => {
     e.preventDefault();
+    if (send.disabled) return;
     const question = input.value;
     input.value = '';
     input.style.height = '';
     void ask(question);
   });
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       form.requestSubmit();
     }
   });
   input.addEventListener('input', () => {
+    send.disabled = busy || !served || !input.value.trim();
     input.style.height = 'auto';
     input.style.height = Math.min(input.scrollHeight, 120) + 'px';
   });

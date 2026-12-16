@@ -7,7 +7,7 @@ import type { TreeNode } from './tree.ts';
 import { descOf, ENTER, view } from './tree.ts';
 import { PICKABLE, stepModules } from './roles.ts';
 import { applyState, goUp, open, stepBy } from './nav.ts';
-import { camera, renderer, setGlow } from './scene.ts';
+import { camera, viewport, setGlow } from './scene.ts';
 import { drawArcs } from './arcs.ts';
 
 const ray = new THREE.Raycaster();
@@ -20,7 +20,13 @@ function priority(n: TreeNode) {
   return view.roles[n.id] === 'closed' ? depth + 10 : depth;
 }
 function pick(ev: MouseEvent): TreeNode | null {
-  pointer.set((ev.clientX / innerWidth) * 2 - 1, -(ev.clientY / innerHeight) * 2 + 1);
+  const label = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>('[data-node]');
+  if (label?.dataset.node) return view.T[label.dataset.node];
+  const rect = viewport.getBoundingClientRect();
+  pointer.set(
+    ((ev.clientX - rect.left) / rect.width) * 2 - 1,
+    -((ev.clientY - rect.top) / rect.height) * 2 + 1,
+  );
   ray.setFromCamera(pointer, camera);
   const owner = new Map<THREE.Object3D, TreeNode>();
   for (const n of Object.values(view.T)) {
@@ -44,8 +50,8 @@ function showTip(n: TreeNode, ev: MouseEvent) {
   const title = n.kind === 'module' ? modLabel(n.id) : n.name;
   tip.innerHTML = `<b>${esc(title)}</b>${summary ? `<span>${esc(summary)}</span>` : ''}<em>${hint(n)}</em>`;
   tip.hidden = false;
-  tip.style.left = Math.min(ev.clientX + 14, innerWidth - 300) + 'px';
-  tip.style.top = ev.clientY + 14 + 'px';
+  tip.style.left = Math.min(ev.clientX + 16, innerWidth - tip.offsetWidth - 10) + 'px';
+  tip.style.top = Math.max(8, Math.min(ev.clientY + 18, innerHeight - tip.offsetHeight - 10)) + 'px';
 }
 
 function hover(n: TreeNode | null, canvas: HTMLElement) {
@@ -72,16 +78,24 @@ function click(n: TreeNode) {
 }
 
 export function wirePicking() {
-  const canvas = renderer.domElement;
+  const canvas = viewport;
   canvas.addEventListener('pointermove', (ev) => {
+    if (ev.buttons || ev.pointerType === 'touch') return;
     const n = pick(ev);
     hover(n, canvas);
     if (n) showTip(n, ev);
     else tip.hidden = true;
   });
-  canvas.addEventListener('pointerleave', () => (tip.hidden = true));
+  const clearHover = () => {
+    tip.hidden = true;
+    hover(null, canvas);
+  };
+  canvas.addEventListener('pointerleave', clearHover);
   let down: { x: number; y: number } | null = null;
-  canvas.addEventListener('pointerdown', (ev) => (down = { x: ev.clientX, y: ev.clientY }));
+  canvas.addEventListener('pointerdown', (ev) => {
+    clearHover();
+    down = ev.isPrimary && ev.button === 0 ? { x: ev.clientX, y: ev.clientY } : null;
+  });
   canvas.addEventListener('pointerup', (ev) => {
     if (!down || Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > 5) return;
     const n = pick(ev);

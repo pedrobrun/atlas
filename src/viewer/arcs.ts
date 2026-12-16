@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { D, systemColor } from './data.ts';
+import { invalidateLabels } from './labels.ts';
 import { esc } from './dom.ts';
 import { state } from './state.ts';
 import type { TreeNode } from './tree.ts';
@@ -32,7 +33,10 @@ const topOf = (n: TreeNode) => new THREE.Vector3(n.x, n.y + n.h * n.cur.sy + 0.0
 function clear() {
   for (const c of [...group.children]) {
     group.remove(c);
-    if (c instanceof THREE.Mesh) c.geometry.dispose();
+    if (c instanceof THREE.Mesh) {
+      c.geometry.dispose();
+      c.material.dispose();
+    }
     if (c instanceof CSS2DObject) c.element.remove();
   }
   pulses.length = 0;
@@ -58,7 +62,7 @@ function arc(
   mid.y = Math.max(from.y, to.y) + (0.6 + from.distanceTo(to) * rise) * Math.max(scale, 0.5);
   const curve = new THREE.QuadraticBezierCurve3(from, mid, to);
   const tube = new THREE.TubeGeometry(curve, 48, (0.02 + thickness * 0.02) * scale, 6, false);
-  const opacity = quiet ? 0.22 : 0.75;
+  const opacity = quiet ? 0.42 : 0.85;
   group.add(new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ color, transparent: true, opacity })));
   if (quiet) return;
   const pulse = new THREE.Mesh(
@@ -115,6 +119,7 @@ function drawSystemLinks(scope: TreeNode) {
 }
 
 export function drawArcs() {
+  invalidateLabels();
   clear();
   if (state.flow) return drawFlowPath();
   const src = arcSource();

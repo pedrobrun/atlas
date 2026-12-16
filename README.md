@@ -52,7 +52,10 @@ Run `/atlas:atlas` again to open the map. Add `status` to see what is out of dat
 
 **In the map:**
 
-- Click a box to open it, and press Esc to go back up one level.
+- Press `/` to search by name or path. Use the arrow keys to choose a result and Enter to open it.
+- Click a box or its label to open it. Press Esc to go back up one level.
+- Pick a repository in the color legend to explore its modules. The controls at the bottom right toggle labels, fit the view and zoom.
+- Choose a flow and use the left and right arrow keys to follow its steps.
 - External systems (databases, queues, SaaS and AI APIs) ring the code, each linked to the code that calls it. Open a capability or a module and the systems it talks to dock beside it.
 - Ask the side chat about the architecture. It lights up the modules it is talking about.
 - Ask it to document a flow, and it traces the flow in the code for you to save.
@@ -112,7 +115,7 @@ node src/cli.ts refresh [dir]   # rewrite out-of-date descriptions
 
 - A chat answer takes about 1 to 3 minutes, because each question is a full Claude Code session. Describing a module on its first visit takes 45 to 90 seconds.
 - At most 8 descriptions are rewritten after a turn. Run `refresh` for the rest.
-- Labels can overlap in dense areas, and arcs to far modules leave the screen.
+- In dense areas, zoom in to see labels hidden for space. Arcs to distant modules can leave the screen.
 - Not built yet: an architecture diff per branch or PR, a hosted view, and agents other than Claude Code.
 
 Working on Atlas itself? See [CONTRIBUTING.md](CONTRIBUTING.md).
