@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { isStale } from '../types.ts';
-import { LEGACY_COLOR, REPO_COLOR, systemColor } from './data.ts';
+import { hex, LEGACY_COLOR, REPO_COLOR, systemColor } from './data.ts';
+import { layoutLabels, invalidateLabels } from './labels.ts';
+import { icon } from './icons.ts';
 import { byId } from './dom.ts';
 import { state } from './state.ts';
 import type { Gfx, Mark, TreeNode } from './tree.ts';
@@ -11,29 +13,31 @@ import { litSet, stepModules } from './roles.ts';
 
 const dark = matchMedia('(prefers-color-scheme: dark)').matches;
 
-export const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+export const viewport = byId('viewport');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
+
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 byId('stage').appendChild(renderer.domElement);
 const labelRenderer = new CSS2DRenderer();
-labelRenderer.setSize(innerWidth, innerHeight);
+
 byId('labels').appendChild(labelRenderer.domElement);
 
 export const scene = new THREE.Scene();
 export const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 2000);
 camera.position.set(40, 45, 55);
-const controls = new OrbitControls(camera, renderer.domElement);
+const controls = new OrbitControls(camera, viewport);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI * 0.47;
 controls.minDistance = 2;
-controls.maxDistance = 220;
+controls.maxDistance = 1200;
 controls.screenSpacePanning = false;
 
 // Light intensities are physical (candela-like) since r155; ×π keeps the look of the old values.
-scene.add(new THREE.HemisphereLight(0xffffff, dark ? 0x30302c : 0xd9d4c8, (dark ? 0.5 : 0.58) * Math.PI));
+scene.add(new THREE.HemisphereLight(0xffffff, dark ? 0x39435c : 0xe0e6fb, (dark ? 0.5 : 0.58) * Math.PI));
 const sun = new THREE.DirectionalLight(0xffffff, (dark ? 0.7 : 0.62) * Math.PI);
 sun.position.set(-30, 60, 25);
 sun.castShadow = true;
@@ -43,13 +47,13 @@ sun.shadow.bias = -0.0005;
 scene.add(sun);
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(600, 600),
-  new THREE.ShadowMaterial({ opacity: dark ? 0.35 : 0.13 }),
+  new THREE.ShadowMaterial({ opacity: dark ? 0.38 : 0.11 }),
 );
 ground.rotation.x = -Math.PI / 2;
 ground.position.y = -0.01;
 ground.receiveShadow = true;
 scene.add(ground);
-const grid = new THREE.GridHelper(600, 300, dark ? 0x2c2b28 : 0xdcd8cf, dark ? 0x232220 : 0xe6e2da);
+const grid = new THREE.GridHelper(600, 300, dark ? 0x30384d : 0xd7ddea, dark ? 0x262e42 : 0xe2e7f0);
 grid.position.y = -0.02;
 scene.add(grid);
 
@@ -74,11 +78,17 @@ function colorFor(n: TreeNode) {
 const transparent = (color: number | THREE.Color, extra: object = {}) =>
   new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0, ...extra });
 
-function makeLabel() {
+function makeLabel(n: TreeNode) {
   const el = document.createElement('div');
   el.className = 'lab';
   el.innerHTML = '<span class="n"></span>';
+  el.dataset.node = n.id;
+  if (n.kind === 'external') {
+    el.style.setProperty('--system', hex(systemColor(n.ref)));
+    el.insertAdjacentHTML('afterbegin', icon('system'));
+  }
   const label = new CSS2DObject(el);
+  label.center.y = n.kind === 'external' ? 1.25 : 1.1;
   label.visible = false;
   scene.add(label);
   return label;
@@ -95,7 +105,7 @@ function draw(n: TreeNode): Gfx {
   mesh.userData.node = n;
   const edges = new THREE.LineSegments(
     n.kind === 'external' ? drumEdges : unitEdges,
-    new THREE.LineBasicMaterial({ color: dark ? 0xdedad2 : 0x2a2824, transparent: true, opacity: 0 }),
+    new THREE.LineBasicMaterial({ color: dark ? 0xcad4fb : 0x323d5e, transparent: true, opacity: 0 }),
   );
   mesh.add(edges);
   world.add(mesh);
@@ -114,12 +124,15 @@ function draw(n: TreeNode): Gfx {
     );
     world.add(gfx.legacyMark);
   }
-  if (n.kind !== 'group') gfx.label = makeLabel();
+  if (n.kind !== 'group') gfx.label = makeLabel(n);
   return gfx;
 }
 
 export function buildScene() {
   scene.remove(world);
+  world.traverse((o) => {
+    if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments) o.material.dispose();
+  });
   for (const n of Object.values(view.T)) {
     if (!n.gfx?.label) continue;
     scene.remove(n.gfx.label);
@@ -152,7 +165,7 @@ export function frameFocus() {
       bounds.expandByPoint(new THREE.Vector3(n.x + n.w / 2, n.y + n.h, n.z + n.d / 2));
     }
     const size = bounds.getSize(new THREE.Vector3());
-    flyTo(bounds.getCenter(new THREE.Vector3()), Math.max(size.x, size.z) * 1.15 + 6);
+    flyTo(bounds.getCenter(new THREE.Vector3()), Math.max(size.x, size.z) * 1.4 + 6);
     return;
   }
   const n = T[state.focus] || root;
@@ -163,28 +176,60 @@ export function frameFocus() {
   const reach = Math.max(0, ...docked.map((c) => 2 * Math.hypot(c.x - n.x, c.z - n.z) + c.w));
   const systems = root.children.some((c) => c.kind === 'external');
   const size = isRoot ? view.reach * (systems ? 2 : 1.6) : Math.max(n.w, n.d, n.h * 1.5, reach * 0.9);
-  flyTo(new THREE.Vector3(n.x, n.y + (isRoot ? 0 : n.h * 0.35), n.z), size * (isRoot ? 1.2 : 1.55) + 3);
+  flyTo(new THREE.Vector3(n.x, n.y + (isRoot ? 0 : n.h * 0.35), n.z), size * (isRoot ? 1.16 : 1.55) + 3);
 }
 export function introCamera() {
-  if (camGoal) camera.position.copy(camGoal).add(new THREE.Vector3(10, 18, 14));
+  if (camGoal && targetGoal) {
+    controls.target.copy(targetGoal);
+    camera.position.copy(camGoal);
+    if (!reduceMotion.matches) camera.position.add(new THREE.Vector3(5, 9, 7));
+  }
 }
+controls.addEventListener('change', invalidateLabels);
 controls.addEventListener('start', () => {
   camGoal = null;
   targetGoal = null;
 });
 
-export function fitView() {
-  camera.aspect = innerWidth / innerHeight;
-  if (innerWidth > 900 && state.panel)
-    camera.setViewOffset(innerWidth, innerHeight, -225, 0, innerWidth, innerHeight);
-  else camera.clearViewOffset();
-  camera.updateProjectionMatrix();
+export function zoom(factor: number) {
+  const target = targetGoal ?? controls.target;
+  const direction = (camGoal ?? camera.position).clone().sub(target);
+  const distance = THREE.MathUtils.clamp(
+    direction.length() * factor,
+    controls.minDistance,
+    controls.maxDistance,
+  );
+  targetGoal = target.clone();
+  camGoal = direction.setLength(distance).add(target);
 }
-addEventListener('resize', () => {
-  fitView();
-  renderer.setSize(innerWidth, innerHeight);
-  labelRenderer.setSize(innerWidth, innerHeight);
-});
+
+let width = 0,
+  height = 0;
+export function fitView() {
+  invalidateLabels();
+  const w = viewport.clientWidth,
+    h = viewport.clientHeight;
+  if (!w || !h) return;
+  if (width !== w || height !== h) {
+    width = w;
+    height = h;
+    renderer.setSize(w, h);
+    labelRenderer.setSize(w, h);
+  }
+  // Reserve space for the caption and keep the outer ring in view in portrait.
+  const caption = byId('caption').offsetHeight;
+  const available = Math.max(h * 0.55, h - caption);
+  // Fade the far edge of the grid above the horizon on tall screens.
+  const fade = Math.max(0, (available - w) / 2);
+  renderer.domElement.style.maskImage = fade
+    ? `linear-gradient(transparent ${fade * 0.72}px, black ${fade + 30}px)`
+    : '';
+  const scale = Math.min(available, w / 1.36);
+  camera.zoom = scale / h;
+  camera.setViewOffset(w, h, 0, (h - available) * 0.5 + scale * 0.065, w, h);
+}
+new ResizeObserver(fitView).observe(viewport);
+new ResizeObserver(fitView).observe(byId('caption'));
 
 export const onFrame: ((t: number) => void)[] = [];
 
@@ -231,18 +276,25 @@ let last = performance.now();
 export function tick() {
   const now = performance.now();
   const dt = Math.min((now - last) / 1000, 0.05);
-  const t = now / 1000;
+  const t = reduceMotion.matches ? 0 : now / 1000;
   last = now;
-  const k = 1 - Math.pow(LEFT_AFTER_ONE_SECOND, dt);
+  const k = reduceMotion.matches ? 1 : 1 - Math.pow(LEFT_AFTER_ONE_SECOND, dt);
   for (const n of Object.values(view.T)) if (n.gfx) ease(n, n.gfx, k, t);
   for (const hook of onFrame) hook(t);
   if (camGoal && targetGoal) {
-    camera.position.lerp(camGoal, k * 0.9);
-    controls.target.lerp(targetGoal, k * 0.9);
-    if (camera.position.distanceTo(camGoal) < 0.05) camGoal = null;
+    camera.position.lerp(camGoal, k);
+    controls.target.lerp(targetGoal, k);
+    if (camera.position.distanceTo(camGoal) < 0.05 && controls.target.distanceTo(targetGoal) < 0.05) {
+      camera.position.copy(camGoal);
+      controls.target.copy(targetGoal);
+      camGoal = targetGoal = null;
+    }
   }
   controls.update();
   renderer.render(scene, camera);
-  labelRenderer.render(scene, camera);
+  if (!byId('labels').hidden) {
+    labelRenderer.render(scene, camera);
+    layoutLabels(labelRenderer.domElement);
+  }
   requestAnimationFrame(tick);
 }

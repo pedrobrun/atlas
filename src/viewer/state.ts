@@ -34,7 +34,8 @@ function restore(saved: unknown) {
   state.sel = text(s.sel);
   const flow = text(s.flow);
   state.flow = flow && FLOW[flow] ? flow : '';
-  if (typeof s.step === 'number') state.step = s.step;
+  if (typeof s.step === 'number' && Number.isInteger(s.step) && FLOW[state.flow]?.steps[s.step])
+    state.step = s.step;
   if (Array.isArray(s.hl)) state.hl = s.hl.filter((id): id is string => typeof id === 'string');
 }
 try {
@@ -48,3 +49,5 @@ export const save = () => {
     sessionStorage.setItem(KEY, JSON.stringify(state));
   } catch {}
 };
+
+if (!D.caps.length) state.lens = 'repo';

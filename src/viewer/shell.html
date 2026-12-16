@@ -1,7 +1,9 @@
-<div id="stage"></div>
-<div id="labels"></div>
-<div class="bar">
-  <div class="pill">
+<main id="viewport" data-label="map">
+  <div id="stage"></div>
+  <div id="labels" aria-hidden="true"></div>
+</main>
+<header>
+  <div class="location">
     <span class="brand"
       ><svg viewBox="8 -5 112 112" aria-hidden="true">
         <polygon
@@ -38,44 +40,93 @@
         /></svg
       >Atlas</span
     >
-    <div class="crumbs" id="crumbs"></div>
+    <nav id="crumbs"></nav>
   </div>
-  <div class="spacer"></div>
-  <div class="pill">
-    <div class="seg" id="lang"><button data-v="en">EN</button><button data-v="pt">PT</button></div>
-  </div>
-  <div class="pill">
-    <span class="lbl" data-t="lens">Lente</span>
-    <div class="seg" id="lens">
-      <button data-v="cap">Capabilities</button><button data-v="repo">Repos</button>
-    </div>
-  </div>
-  <div class="pill">
-    <span class="lbl" data-t="flow">Fluxo</span
-    ><select id="flowSel">
-      <option value="">—</option>
-    </select>
-  </div>
-  <button class="pill stale" id="stalePill" hidden></button>
-</div>
-<button class="pill" id="up" hidden data-t="back">↑ voltar</button>
-<div class="hint" data-t-html="hint"></div>
-<aside id="card"></aside>
-<div id="caption" hidden></div>
-<nav id="rail">
-  <button data-panel="ask"><span class="i">✦</span><span class="v" data-t="ask">Ask</span></button
-  ><button data-panel="details">
-    <span class="i">◧</span><span class="v" data-t="details">Details</span>
+  <button id="find" data-label="search">
+    <i data-icon="search"></i><span data-t="search"></span><kbd>/</kbd>
   </button>
-</nav>
-<section id="chat" class="collapsed">
-  <div class="head"><b>✦ Atlas</b><small data-t="chatSub"></small></div>
-  <div id="msgs"></div>
+  <div class="actions">
+    <div id="lang">
+      <button data-v="en" lang="en" aria-label="English">EN</button>
+      <button data-v="pt" lang="pt-BR" aria-label="Português">PT</button>
+    </div>
+    <button data-panel="details" aria-controls="card" data-label="details">
+      <i data-icon="sidebar"></i><span data-t="details"></span>
+    </button>
+    <button data-panel="ask" aria-controls="chat" data-label="ask">
+      <i data-icon="spark"></i><span data-t="ask"></span>
+    </button>
+  </div>
+</header>
+<div id="tools">
+  <div id="lens" class="surface" role="group" data-label="lens">
+    <button data-v="cap"><i data-icon="layers"></i><span data-t="capabilities"></span></button>
+    <button data-v="repo"><i data-icon="repo"></i><span data-t="repos"></span></button>
+  </div>
+  <label id="flows" class="surface">
+    <i data-icon="route"></i><span data-t="flow"></span><i data-icon="down"></i>
+    <select id="flowSel" data-label="flows"></select>
+  </label>
+  <button class="surface stale" id="stalePill" hidden></button>
+</div>
+<button class="surface" id="up" hidden data-label="back">
+  <i data-icon="back"></i><span data-t="back"></span><kbd>Esc</kbd>
+</button>
+<details id="legend" class="surface" open>
+  <summary><i data-icon="palette"></i><span data-t="repositories"></span><i data-icon="down"></i></summary>
+  <div id="sources"></div>
+</details>
+<div id="controls" class="surface">
+  <button id="toggleLabels" data-label="labels" aria-pressed="true"><i data-icon="tag"></i></button>
+  <button id="fit" data-label="fit"><i data-icon="fit"></i></button>
+  <button id="zoomIn" data-label="zoomIn"><i data-icon="plus"></i></button>
+  <button id="zoomOut" data-label="zoomOut"><i data-icon="minus"></i></button>
+</div>
+<aside id="card" class="surface" hidden>
+  <div class="head">
+    <i data-icon="sidebar"></i><b data-t="details"></b
+    ><button data-dismiss data-label="close"><i data-icon="close"></i></button>
+  </div>
+  <div id="info"></div>
+</aside>
+<div id="caption" class="surface" hidden aria-live="polite"></div>
+<section id="chat" class="surface" hidden>
+  <div class="head">
+    <i data-icon="spark"></i><b data-t="ask"></b
+    ><button data-dismiss data-label="close"><i data-icon="close"></i></button>
+  </div>
+  <div id="msgs" role="log"></div>
   <form id="ask">
     <div id="about"></div>
     <div class="row2">
-      <textarea id="q" rows="1"></textarea><button id="send" type="submit" data-t="send">Send</button>
+      <textarea id="q" rows="1" data-label="chatSub"></textarea
+      ><button id="send" type="submit" data-t="send"></button>
     </div>
   </form>
 </section>
+<footer>
+  <div id="stats"></div>
+  <div class="hint">
+    <i data-icon="orbit"></i><span data-t="orbit"></span> <i data-icon="mouse"></i
+    ><span data-t="scroll"></span> <i data-icon="pointer"></i><span data-t="clickOpen"></span>
+  </div>
+</footer>
 <div id="tip" hidden></div>
+<dialog id="search" data-label="search">
+  <div class="query">
+    <i data-icon="search"></i>
+    <input
+      id="query"
+      type="search"
+      autocomplete="off"
+      autofocus
+      role="combobox"
+      aria-expanded="true"
+      aria-controls="matches"
+      data-label="search"
+    />
+    <button data-label="close"><i data-icon="close"></i></button>
+  </div>
+  <div id="matches" role="listbox" data-label="search"></div>
+  <p id="emptySearch" role="status" hidden data-t="noMatch"></p>
+</dialog>

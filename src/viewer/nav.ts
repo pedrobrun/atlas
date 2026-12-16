@@ -4,12 +4,13 @@ import type { Mark, TreeNode } from './tree.ts';
 import { countLoc, dock, ENTER, inside, view } from './tree.ts';
 import type { Role } from './roles.ts';
 import { computeRoles, litSet, ROLE, stepModules } from './roles.ts';
-import { frameFocus, setGlow } from './scene.ts';
+import { buildScene, frameFocus, setGlow } from './scene.ts';
 import { drawArcs } from './arcs.ts';
 import { renderUI } from './panels.ts';
 
 export function applyState(instant = false) {
   save();
+  view.hovered = null;
   const roles = (view.roles = computeRoles());
   const steps = stepModules();
   const lit = litSet();
@@ -28,7 +29,7 @@ export function applyState(instant = false) {
     const look = labelFor(n, role, focus, lit, steps);
     label.visible = !!look;
     if (!look) continue;
-    label.element.className = look.cls;
+    label.element.className = look.cls + (n.id === state.sel ? ' selected' : '');
     label.element.querySelector('.n')!.textContent = look.text;
   }
   renderUI();
@@ -79,7 +80,7 @@ function labelFor(n: TreeNode, role: Role, focus: TreeNode, lit: Set<string>, st
 
 export function open(n: TreeNode) {
   state.hl = null;
-  if (ENTER.has(n.kind)) {
+  if (n === view.root || ENTER.has(n.kind)) {
     state.focus = n.id;
     state.sel = null;
   } else {
@@ -104,19 +105,12 @@ export function goUp() {
 }
 
 export function goTo(id: string) {
-  state.flow = '';
   if (!view.T[id]) {
-    if (id.startsWith('cap:')) {
-      state.hl = [id];
-      state.focus = 'root';
-      applyState();
-    }
-    return;
+    state.lens = id.startsWith('cap:') ? 'cap' : 'repo';
+    buildScene();
   }
-  state.hl = null;
-  state.focus = id;
-  state.sel = null;
-  applyState();
+  state.flow = '';
+  open(view.T[id] || view.root);
 }
 
 export function stepBy(d: number) {

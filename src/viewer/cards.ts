@@ -94,7 +94,7 @@ function capCard(n: Extract<TreeNode, { kind: 'cap' }>) {
 function fileCard(n: Extract<TreeNode, { kind: 'file' }>) {
   const f = n.file;
   return [
-    `<button class="x" data-close>×</button><h2>${esc(n.name)}</h2>`,
+    `<h2>${esc(n.name)}</h2>`,
     `<div class="kind">${repoDot(n.repo)} ${t('file')} · ${f.loc} ${t('lines')} · <code>${f.hash}</code></div>`,
     `<p class="ev" style="margin-top:10px">${esc(f.path)}</p>`,
     ledes(f.desc),
@@ -164,23 +164,31 @@ function nodeCard(n: Extract<TreeNode, { kind: 'repo' | 'area' | 'module' }>) {
   ].join('');
 }
 
+function stepButtons(flow: Flow, compact = false) {
+  const button = (direction: -1 | 1, label: Key, symbol: string) => {
+    const disabled = !flow.steps[state.step + direction];
+    return `<button data-stepby="${direction}" aria-label="${t(label)}" ${disabled ? 'disabled' : ''}>${compact ? symbol : t(label)}</button>`;
+  };
+  return button(-1, 'prev', '←') + button(1, 'next', '→');
+}
+
 function flowCard(f: Flow) {
   const steps = f.steps.map((step, i) => {
     const current = i === state.step;
-    const anchor = `<div class="ev">${esc(step.anchor)}</div>`;
-    const text = `<div class="t">${esc(L(step, 'text'))}</div>`;
-    const module = `<div class="u">${esc(modLabel(step.unit))}</div>`;
+    const anchor = `<span class="ev">${esc(step.anchor)}</span>`;
+    const text = `<span class="t">${esc(L(step, 'text'))}</span>`;
+    const module = `<span class="u">${esc(modLabel(step.unit))}</span>`;
     const number = `<span class="n">${i + 1}</span>`;
-    return `<li data-step="${i}" class="${current ? 'on' : ''}">${number}<div>${text}${module}${current ? anchor : ''}</div></li>`;
+    return `<li><button data-step="${i}" aria-current="${current ? 'step' : 'false'}" class="${current ? 'on' : ''}">${number}<span>${text}${module}${current ? anchor : ''}</span></button></li>`;
   });
   return [
-    `<button class="x" data-flow="">×</button><h2>${esc(L(f, 'name'))}</h2>`,
-    `<div class="kind">${t('flowWord')} ${confidenceChip(f.confidence)} · ${f.steps.length} ${t('steps')}</div>`,
+    `<h2>${esc(L(f, 'name'))}</h2>`,
+    `<span class="kind">${t('flowWord')} ${confidenceChip(f.confidence)} · ${f.steps.length} ${t('steps')}</span>`,
     `<p class="lede">${esc(L(f, 'biz'))}</p>`,
     `<ol class="steps">${steps.join('')}</ol>`,
-    `<div class="flowNav">`,
-    `<button data-stepby="-1">${t('prev')}</button><button data-stepby="1">${t('next')}</button>`,
-    `</div>`,
+    `<span class="flowNav">`,
+    `${stepButtons(f)}`,
+    `</span>`,
   ].join('');
 }
 
@@ -192,14 +200,14 @@ export function captionHtml(describeStatus: (id: string) => DescribeStatus | nul
     const dots = flow.steps
       .map((s, i) => {
         const at = i === state.step ? ' now' : i < state.step ? ' done' : '';
-        return `<button class="dot${at}" data-step="${i}" title="${esc(modLabel(s.unit))}"></button>`;
+        return `<button class="dot${at}" data-step="${i}" aria-label="${t('step')} ${i + 1}" aria-current="${at === ' now' ? 'step' : 'false'}" title="${esc(modLabel(s.unit))}"></button>`;
       })
       .join('');
     return [
       `<div class="flowbar">`,
       `<div class="top"><span class="name">${esc(L(flow, 'name'))}</span>`,
       `<span class="count">${t('step')} ${state.step + 1} ${t('of')} ${flow.steps.length}</span>`,
-      `<span class="arrows"><button data-stepby="-1" aria-label="${t('prev')}">←</button><button data-stepby="1" aria-label="${t('next')}">→</button></span></div>`,
+      `<span class="arrows">${stepButtons(flow, true)}</span></div>`,
       `<div class="dots">${dots}</div>`,
       `<p class="say">${esc(L(step, 'text'))}</p>`,
       `<div class="where"><button class="nb" data-go="${esc(step.unit)}">${esc(modLabel(step.unit))}</button><code>${esc(step.anchor)}</code></div>`,
@@ -213,7 +221,7 @@ export function captionHtml(describeStatus: (id: string) => DescribeStatus | nul
   const where =
     n.kind === 'cap' || n.kind === 'external' ? '' : `${repoDot(n.repo)} ${esc(repoName[n.repo])} · `;
   const confidence = confidenceChip(d && 'confidence' in d ? d.confidence : undefined);
-  const size = n.kind === 'external' ? (n.ref.system ?? '') : `${fmt(lines)} ${t('lines')}`;
+  const size = n.kind === 'external' ? esc(n.ref.system ?? '') : `${fmt(lines)} ${t('lines')}`;
   const header = `<div class="k">${where}${kindName(n)} · ${size} ${confidence}</div>`;
   const plain = d ? L(d, 'biz') || L(d, 'tech') : '';
   const owner = n.kind === 'file' ? n.parent! : n;
